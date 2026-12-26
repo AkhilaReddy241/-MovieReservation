@@ -9,7 +9,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/showtimes")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "https://movie-reservation-mu.vercel.app")
 public class ShowtimeController {
 
     private final ShowtimeService showtimeService;

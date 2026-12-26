@@ -12,7 +12,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "https://movie-reservation-mu.vercel.app")
 public class BookingController {
 
     private final BookingService bookingService;
