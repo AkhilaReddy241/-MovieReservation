@@ -128,7 +128,7 @@ function App() {
 
       const response = await axios.get(`${API}/movies`)
 
-      setMovies(response.data)
+      setMovies(Array.isArray(response.data) ? response.data : [])
       setError('')
     } catch (err) {
       console.error('Movie loading error:', err)
@@ -145,14 +145,15 @@ function App() {
   async function loadTheaters() {
     try {
       const response = await axios.get(`${API}/theaters`)
-      setTheaters(response.data)
+
+      setTheaters(Array.isArray(response.data) ? response.data : [])
     } catch (err) {
       console.error('Theater loading error:', err)
       setError('Unable to load theaters. Please try again.')
     }
   }
 
-  // Open a movie and load showtimes and theaters.
+  // Open a movie and load its assigned theaters and showtimes.
   async function openMovie(movie) {
     try {
       setLoading(true)
@@ -174,53 +175,74 @@ function App() {
         axios.get(`${API}/theaters`)
       ])
 
-      const movieShowtimes = showtimeResponse.data
-      const theaterList = theaterResponse.data
+      const movieShowtimes = Array.isArray(showtimeResponse.data)
+        ? showtimeResponse.data
+        : []
+
+      const theaterList = Array.isArray(theaterResponse.data)
+        ? theaterResponse.data
+        : []
+
+      console.log('Movie showtimes:', movieShowtimes)
+      console.log('Available theaters:', theaterList)
 
       setShowtimes(movieShowtimes)
       setTheaters(theaterList)
 
-      if (!theaterList.length) {
+      if (theaterList.length === 0) {
         setError('No theaters are available currently.')
         return
       }
 
-      if (!movieShowtimes.length) {
-        setError('No showtimes are currently available for this movie.')
+      if (movieShowtimes.length === 0) {
+        setError('No showtimes are available for this movie.')
         return
       }
 
-      const firstShowtimeWithTheater = movieShowtimes.find(
-        show => show.theaterId != null
+      // Keep only showtimes whose theater is assigned and exists.
+      const assignedShowtimes = movieShowtimes.filter(show =>
+        show.theaterId !== null &&
+        show.theaterId !== undefined &&
+        theaterList.some(
+          theater => String(theater.id) === String(show.theaterId)
+        )
       )
 
-      if (!firstShowtimeWithTheater) {
+      if (assignedShowtimes.length === 0) {
         setError(
-          'Showtimes have not been assigned to theaters yet. Please try again after theater assignment.'
+          'No assigned theaters found for this movie. Please check the showtime assignments.'
         )
         return
       }
 
-      const firstTheaterId = String(firstShowtimeWithTheater.theaterId)
+      // Select the first theater that has assigned showtimes.
+      const firstShowtime = assignedShowtimes[0]
+      const firstTheaterId = String(firstShowtime.theaterId)
 
       setSelectedTheaterId(firstTheaterId)
 
+      // Find dates available at the selected theater.
       const dates = [
         ...new Set(
-          movieShowtimes
-            .filter(show => String(show.theaterId) === firstTheaterId)
+          assignedShowtimes
+            .filter(
+              show => String(show.theaterId) === firstTheaterId
+            )
             .map(show => getDateKey(show.startTime))
+            .filter(Boolean)
         )
-      ]
+      ].sort()
 
-      if (dates.length) {
-        setSelectedDate(dates[0])
-      }
+      setSelectedDate(dates[0] || '')
 
       setPage('schedule')
     } catch (err) {
       console.error('Movie/showtime loading error:', err)
-      setError('Unable to load movie showtimes. Please try again.')
+
+      setError(
+        err.response?.data?.message ||
+        'Unable to load movie showtimes. Please try again.'
+      )
     } finally {
       setLoading(false)
     }
@@ -242,8 +264,9 @@ function App() {
         showtimes
           .filter(show => String(show.theaterId) === String(theaterId))
           .map(show => getDateKey(show.startTime))
+          .filter(Boolean)
       )
-    ]
+    ].sort()
 
     setSelectedDate(dates[0] || '')
   }
@@ -260,7 +283,7 @@ function App() {
       )
 
       setSelectedShowtime(showtime)
-      setSeats(response.data)
+      setSeats(Array.isArray(response.data) ? response.data : [])
       setSelectedSeats([])
       setPendingBooking(null)
       setBooking(null)
@@ -383,7 +406,7 @@ function App() {
         `${API}/showtimes/${selectedShowtime.id}/seats`
       )
 
-      setSeats(seatResponse.data)
+      setSeats(Array.isArray(seatResponse.data) ? seatResponse.data : [])
 
       setMessage(
         `Booking confirmed! Booking ID: ${completeBooking.id}`
@@ -418,7 +441,7 @@ function App() {
         params: { email: email.trim() }
       })
 
-      setHistory(response.data)
+      setHistory(Array.isArray(response.data) ? response.data : [])
       setHistoryLoaded(true)
     } catch (err) {
       console.error('Booking history error:', err)
@@ -465,7 +488,7 @@ function App() {
         params: { email: email.trim() }
       })
 
-      setHistory(response.data)
+      setHistory(Array.isArray(response.data) ? response.data : [])
       setHistoryLoaded(true)
     } catch (err) {
       console.error('Booking cancellation error:', err)
@@ -525,8 +548,9 @@ function App() {
       showtimes
         .filter(show => String(show.theaterId) === String(selectedTheaterId))
         .map(show => getDateKey(show.startTime))
+        .filter(Boolean)
     )
-  ]
+  ].sort()
 
   const dateShowtimes = showtimes.filter(
     show =>
@@ -1319,7 +1343,6 @@ function App() {
 
                     <p>Customer: {item.customerName || '-'}</p>
 
-                    {/* Updated theater information */}
                     <p>
                       <i className="bi bi-building"></i>{' '}
                       Theater: {item.theaterName || 'Not available'}
@@ -1496,7 +1519,6 @@ function TicketDetails({
             <strong>{booking.movieTitle || '-'}</strong>
           </div>
 
-          {/* Updated theater details */}
           <div>
             <small>THEATER NAME : </small>
             <strong>{booking.theaterName || 'Not available'}</strong>
