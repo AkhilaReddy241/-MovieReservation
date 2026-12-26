@@ -1,0 +1,27 @@
+
+package com.movie.reservation.controller;
+
+import com.movie.reservation.dto.ShowtimeResponse;
+import com.movie.reservation.service.ShowtimeService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/showtimes")
+@CrossOrigin(origins = "http://localhost:5173")
+public class ShowtimeController {
+
+    private final ShowtimeService showtimeService;
+
+    public ShowtimeController(ShowtimeService showtimeService) {
+        this.showtimeService = showtimeService;
+    }
+
+    @GetMapping("/movie/{movieId}")
+    public List<ShowtimeResponse> getShowtimes(
+        @PathVariable Long movieId
+    ) {
+        return showtimeService.getShowtimes(movieId);
+    }
+}

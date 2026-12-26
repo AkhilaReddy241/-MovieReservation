@@ -1,0 +1,13 @@
+@"
+node_modules/
+**/node_modules/
+**/target/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+**/application-local.properties
+.idea/
+.vscode/
+"@ | Set-Content -Path "D:\MovieReservation\.gitignore"
