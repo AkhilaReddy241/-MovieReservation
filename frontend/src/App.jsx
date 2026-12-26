@@ -88,7 +88,7 @@ function App() {
     loadTheaters()
   }, [])
 
-  // Generate QR code for the selected booking.
+  // Generate QR code with complete booking and theater information.
   useEffect(() => {
     if (!booking?.id) {
       setQrCode('')
@@ -101,6 +101,9 @@ function App() {
       email: booking.email,
       phoneNumber: booking.phoneNumber,
       movie: booking.movieTitle,
+      theaterName: booking.theaterName,
+      theaterLocation: booking.theaterLocation,
+      theaterAddress: booking.theaterAddress,
       showtime: booking.showtimeStartTime,
       seats: booking.seatNumbers,
       totalAmount: booking.totalAmount,
@@ -187,7 +190,6 @@ function App() {
         return
       }
 
-      // Select the first theater that has a showtime for this movie.
       const firstShowtimeWithTheater = movieShowtimes.find(
         show => show.theaterId != null
       )
@@ -366,7 +368,14 @@ function App() {
         )
       }
 
-      setBooking(confirmedBooking)
+      // Refresh complete booking details from the backend.
+      const bookingResponse = await axios.get(
+        `${API}/bookings/${confirmedBooking.id}`
+      )
+
+      const completeBooking = bookingResponse.data
+
+      setBooking(completeBooking)
       setPendingBooking(null)
       setSelectedSeats([])
 
@@ -377,7 +386,7 @@ function App() {
       setSeats(seatResponse.data)
 
       setMessage(
-        `Booking confirmed! Booking ID: ${confirmedBooking.id}`
+        `Booking confirmed! Booking ID: ${completeBooking.id}`
       )
 
       setPage('confirmation')
@@ -511,7 +520,6 @@ function App() {
     theater => String(theater.id) === String(selectedTheaterId)
   )
 
-  // Dates available at the selected theater.
   const availableDates = [
     ...new Set(
       showtimes
@@ -520,7 +528,6 @@ function App() {
     )
   ]
 
-  // Showtimes for selected theater and selected date.
   const dateShowtimes = showtimes.filter(
     show =>
       String(show.theaterId) === String(selectedTheaterId) &&
@@ -1080,11 +1087,15 @@ function App() {
                   <p>Movie: {selectedMovie.title}</p>
 
                   <p>
-                    Theater: {selectedShowtime.theaterName}
+                    Theater: {selectedShowtime.theaterName || '-'}
                   </p>
 
                   <p>
-                    Location: {selectedShowtime.theaterLocation}
+                    Location: {selectedShowtime.theaterLocation || '-'}
+                  </p>
+
+                  <p>
+                    Theater Address: {selectedShowtime.theaterAddress || '-'}
                   </p>
 
                   <p>
@@ -1143,11 +1154,15 @@ function App() {
                 <p>Movie: {selectedMovie?.title}</p>
 
                 <p>
-                  Theater: {selectedShowtime?.theaterName}
+                  Theater: {selectedShowtime?.theaterName || '-'}
                 </p>
 
                 <p>
-                  Location: {selectedShowtime?.theaterLocation}
+                  Location: {selectedShowtime?.theaterLocation || '-'}
+                </p>
+
+                <p>
+                  Theater Address: {selectedShowtime?.theaterAddress || '-'}
                 </p>
 
                 <p>
@@ -1303,6 +1318,22 @@ function App() {
                     </h4>
 
                     <p>Customer: {item.customerName || '-'}</p>
+
+                    {/* Updated theater information */}
+                    <p>
+                      <i className="bi bi-building"></i>{' '}
+                      Theater: {item.theaterName || 'Not available'}
+                    </p>
+
+                    <p>
+                      <i className="bi bi-geo-alt"></i>{' '}
+                      Location: {item.theaterLocation || 'Not available'}
+                    </p>
+
+                    <p>
+                      <i className="bi bi-geo-alt-fill"></i>{' '}
+                      Theater Address: {item.theaterAddress || 'Not available'}
+                    </p>
 
                     <p>
                       Show Date:{' '}
@@ -1463,6 +1494,22 @@ function TicketDetails({
           <div>
             <small>MOVIE : </small>
             <strong>{booking.movieTitle || '-'}</strong>
+          </div>
+
+          {/* Updated theater details */}
+          <div>
+            <small>THEATER NAME : </small>
+            <strong>{booking.theaterName || 'Not available'}</strong>
+          </div>
+
+          <div>
+            <small>THEATER LOCATION : </small>
+            <strong>{booking.theaterLocation || 'Not available'}</strong>
+          </div>
+
+          <div>
+            <small>THEATER ADDRESS : </small>
+            <strong>{booking.theaterAddress || 'Not available'}</strong>
           </div>
 
           <div>

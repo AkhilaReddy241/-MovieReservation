@@ -1,3 +1,4 @@
+
 package com.movie.reservation.dto;
 
 import java.time.LocalDateTime;
@@ -18,6 +19,12 @@ public record BookingResponse(
     String phoneNumber,
     String movieTitle,
     LocalDateTime showtimeStartTime,
+
+    Long theaterId,
+    String theaterName,
+    String theaterLocation,
+    String theaterAddress,
+
     String paymentMethod,
     String paymentStatus,
     String paymentReference

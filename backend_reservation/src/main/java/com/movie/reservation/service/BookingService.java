@@ -162,6 +162,12 @@ public class BookingService {
                 );
             }
 
+            if (showtime.getTheater() == null) {
+                throw new IllegalArgumentException(
+                    "No theater has been assigned to this showtime."
+                );
+            }
+
             List<ShowtimeSeat> selected =
                 showtimeSeatRepository.lockSelectedSeats(
                     showtime.getId(),
@@ -336,6 +342,7 @@ public class BookingService {
             .toList();
     }
 
+    // STEP 3: Convert booking entity into response including theater details
     private BookingResponse toResponse(Booking booking) {
 
         List<String> seatNumbers = new ArrayList<>();
@@ -360,6 +367,21 @@ public class BookingService {
                 ? showtime.getStartTime()
                 : null;
 
+        Theater theater = showtime != null
+                ? showtime.getTheater()
+                : null;
+
+        Long theaterId = theater != null ? theater.getId() : null;
+
+        String theaterName = theater != null
+                ? theater.getName() : null;
+
+        String theaterLocation = theater != null
+                ? theater.getLocation() : null;
+
+        String theaterAddress = theater != null
+                ? theater.getAddress() : null;
+
         double subtotal = booking.getTotalSeats() * (
             booking.getTicketPrice() == null ? 0.0 : booking.getTicketPrice()
         );
@@ -379,6 +401,10 @@ public class BookingService {
             booking.getPhoneNumber(),
             movieTitle,
             showtimeStartTime,
+            theaterId,
+            theaterName,
+            theaterLocation,
+            theaterAddress,
             booking.getPaymentMethod(),
             booking.getPaymentStatus(),
             booking.getPaymentReference()
