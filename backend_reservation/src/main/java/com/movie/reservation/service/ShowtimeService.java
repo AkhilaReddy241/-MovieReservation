@@ -2,8 +2,11 @@
 package com.movie.reservation.service;
 
 import com.movie.reservation.dto.ShowtimeResponse;
+import com.movie.reservation.entity.Showtime;
+import com.movie.reservation.entity.Theater;
 import com.movie.reservation.repository.MovieRepository;
 import com.movie.reservation.repository.ShowtimeRepository;
+import com.movie.reservation.repository.TheaterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,13 +17,16 @@ public class ShowtimeService {
 
     private final MovieRepository movieRepository;
     private final ShowtimeRepository showtimeRepository;
+    private final TheaterRepository theaterRepository;
 
     public ShowtimeService(
         MovieRepository movieRepository,
-        ShowtimeRepository showtimeRepository
+        ShowtimeRepository showtimeRepository,
+        TheaterRepository theaterRepository
     ) {
         this.movieRepository = movieRepository;
         this.showtimeRepository = showtimeRepository;
+        this.theaterRepository = theaterRepository;
     }
 
     @Transactional(readOnly = true)
@@ -33,13 +39,37 @@ public class ShowtimeService {
         return showtimeRepository
             .findByMovieIdOrderByStartTimeAsc(movieId)
             .stream()
-            .map(showtime -> new ShowtimeResponse(
-                showtime.getId(),
-                showtime.getMovie().getId(),
-                showtime.getMovie().getTitle(),
-                showtime.getStartTime(),
-                showtime.getMovie().getPrice()
-            ))
+            .map(showtime -> {
+                Theater theater = showtime.getTheater();
+
+                return new ShowtimeResponse(
+                    showtime.getId(),
+                    showtime.getMovie().getId(),
+                    showtime.getMovie().getTitle(),
+                    showtime.getStartTime(),
+                    showtime.getMovie().getPrice(),
+                    theater != null ? theater.getId() : null,
+                    theater != null ? theater.getName() : null,
+                    theater != null ? theater.getLocation() : null,
+                    theater != null ? theater.getAddress() : null
+                );
+            })
             .toList();
+    }
+
+    @Transactional
+    public void assignTheater(Long showtimeId, Long theaterId) {
+
+        Showtime showtime = showtimeRepository.findById(showtimeId)
+            .orElseThrow(() ->
+                new IllegalArgumentException("Showtime not found."));
+
+        Theater theater = theaterRepository.findById(theaterId)
+            .orElseThrow(() ->
+                new IllegalArgumentException("Theater not found."));
+
+        showtime.setTheater(theater);
+
+        showtimeRepository.save(showtime);
     }
 }

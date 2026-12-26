@@ -22,6 +22,10 @@ public class Showtime {
     @JoinColumn(name = "movie_id", nullable = false)
     private Movie movie;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "theater_id")
+    private Theater theater;
+
     @Column(name = "start_time", nullable = false)
     private LocalDateTime startTime;
 
@@ -35,6 +39,10 @@ public class Showtime {
         return movie;
     }
 
+    public Theater getTheater() {
+        return theater;
+    }
+
     public LocalDateTime getStartTime() {
         return startTime;
     }
@@ -45,6 +53,10 @@ public class Showtime {
 
     public void setMovie(Movie movie) {
         this.movie = movie;
+    }
+
+    public void setTheater(Theater theater) {
+        this.theater = theater;
     }
 
     public void setStartTime(LocalDateTime startTime) {

@@ -5,7 +5,6 @@ import QRCode from 'qrcode'
 
 // Deployed backend URL only
 const BACKEND_URL = 'https://movie-reservation-backend-np5u.onrender.com'
-
 const API = `${BACKEND_URL}/api`
 
 const posterImages = [
@@ -50,8 +49,11 @@ function getDateKey(value) {
 
 function App() {
   const [movies, setMovies] = useState([])
+  const [theaters, setTheaters] = useState([])
+
   const [selectedMovie, setSelectedMovie] = useState(null)
   const [showtimes, setShowtimes] = useState([])
+  const [selectedTheaterId, setSelectedTheaterId] = useState('')
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedShowtime, setSelectedShowtime] = useState(null)
 
@@ -83,6 +85,7 @@ function App() {
 
   useEffect(() => {
     loadMovies()
+    loadTheaters()
   }, [])
 
   // Generate QR code for the selected booking.
@@ -135,7 +138,18 @@ function App() {
     }
   }
 
-  // Open a movie and load its available showtimes.
+  // Load all theaters.
+  async function loadTheaters() {
+    try {
+      const response = await axios.get(`${API}/theaters`)
+      setTheaters(response.data)
+    } catch (err) {
+      console.error('Theater loading error:', err)
+      setError('Unable to load theaters. Please try again.')
+    }
+  }
+
+  // Open a movie and load showtimes and theaters.
   async function openMovie(movie) {
     try {
       setLoading(true)
@@ -148,34 +162,88 @@ function App() {
       setSeats([])
       setShowtimes([])
       setSelectedDate('')
+      setSelectedTheaterId('')
       setPendingBooking(null)
       setBooking(null)
 
-      const response = await axios.get(
-        `${API}/showtimes/movie/${movie.id}`
-      )
+      const [showtimeResponse, theaterResponse] = await Promise.all([
+        axios.get(`${API}/showtimes/movie/${movie.id}`),
+        axios.get(`${API}/theaters`)
+      ])
 
-      if (!response.data.length) {
+      const movieShowtimes = showtimeResponse.data
+      const theaterList = theaterResponse.data
+
+      setShowtimes(movieShowtimes)
+      setTheaters(theaterList)
+
+      if (!theaterList.length) {
+        setError('No theaters are available currently.')
+        return
+      }
+
+      if (!movieShowtimes.length) {
         setError('No showtimes are currently available for this movie.')
         return
       }
 
-      setShowtimes(response.data)
+      // Select the first theater that has a showtime for this movie.
+      const firstShowtimeWithTheater = movieShowtimes.find(
+        show => show.theaterId != null
+      )
+
+      if (!firstShowtimeWithTheater) {
+        setError(
+          'Showtimes have not been assigned to theaters yet. Please try again after theater assignment.'
+        )
+        return
+      }
+
+      const firstTheaterId = String(firstShowtimeWithTheater.theaterId)
+
+      setSelectedTheaterId(firstTheaterId)
 
       const dates = [
         ...new Set(
-          response.data.map(show => getDateKey(show.startTime))
+          movieShowtimes
+            .filter(show => String(show.theaterId) === firstTheaterId)
+            .map(show => getDateKey(show.startTime))
         )
       ]
 
-      setSelectedDate(dates[0])
+      if (dates.length) {
+        setSelectedDate(dates[0])
+      }
+
       setPage('schedule')
     } catch (err) {
-      console.error('Showtime loading error:', err)
-      setError('Unable to load showtimes. Please try again.')
+      console.error('Movie/showtime loading error:', err)
+      setError('Unable to load movie showtimes. Please try again.')
     } finally {
       setLoading(false)
     }
+  }
+
+  // Change selected theater.
+  function selectTheater(theaterId) {
+    setSelectedTheaterId(String(theaterId))
+    setSelectedShowtime(null)
+    setSelectedSeats([])
+    setSeats([])
+    setPendingBooking(null)
+    setBooking(null)
+    setError('')
+    setMessage('')
+
+    const dates = [
+      ...new Set(
+        showtimes
+          .filter(show => String(show.theaterId) === String(theaterId))
+          .map(show => getDateKey(show.startTime))
+      )
+    ]
+
+    setSelectedDate(dates[0] || '')
   }
 
   // Select a showtime and load available seats.
@@ -279,7 +347,6 @@ function App() {
         })
 
         pending = response.data
-
         setPendingBooking(pending)
       }
 
@@ -412,6 +479,7 @@ function App() {
   function goHome() {
     setPage('dashboard')
     setSelectedMovie(null)
+    setSelectedTheaterId('')
     setSelectedShowtime(null)
     setSelectedSeats([])
     setPendingBooking(null)
@@ -439,14 +507,24 @@ function App() {
     seat => seat.status === 'AVAILABLE'
   ).length
 
+  const selectedTheater = theaters.find(
+    theater => String(theater.id) === String(selectedTheaterId)
+  )
+
+  // Dates available at the selected theater.
   const availableDates = [
     ...new Set(
-      showtimes.map(show => getDateKey(show.startTime))
+      showtimes
+        .filter(show => String(show.theaterId) === String(selectedTheaterId))
+        .map(show => getDateKey(show.startTime))
     )
   ]
 
+  // Showtimes for selected theater and selected date.
   const dateShowtimes = showtimes.filter(
-    show => getDateKey(show.startTime) === selectedDate
+    show =>
+      String(show.theaterId) === String(selectedTheaterId) &&
+      getDateKey(show.startTime) === selectedDate
   )
 
   return (
@@ -650,7 +728,7 @@ function App() {
                 <h1>All Movies</h1>
 
                 <p>
-                  Choose a movie and select your preferred showtime.
+                  Choose a movie and select your preferred theater and showtime.
                 </p>
               </section>
 
@@ -674,7 +752,7 @@ function App() {
                 <h1>Movie Showtimes</h1>
 
                 <p>
-                  Select a movie to see available dates and timings.
+                  Select a movie to see available theaters, dates and timings.
                 </p>
               </section>
 
@@ -724,10 +802,65 @@ function App() {
               <section className="page-heading">
                 <span className="eyebrow">CHOOSE YOUR SHOW</span>
                 <h1>{selectedMovie.title}</h1>
-                <p>Select your preferred date and showtime.</p>
+                <p>Select your preferred theater, date and showtime.</p>
               </section>
 
               <section className="booking-form-panel">
+                <h3>
+                  <i className="bi bi-building"></i> Select Theater
+                </h3>
+
+                <p>Choose the cinema where you want to watch this movie.</p>
+
+                <div className="theater-selection-grid">
+                  {theaters.map(theater => {
+                    const hasShows = showtimes.some(
+                      show => String(show.theaterId) === String(theater.id)
+                    )
+
+                    return (
+                      <button
+                        type="button"
+                        key={theater.id}
+                        disabled={!hasShows}
+                        className={`theater-option ${
+                          String(selectedTheaterId) === String(theater.id)
+                            ? 'active'
+                            : ''
+                        }`}
+                        onClick={() => selectTheater(theater.id)}
+                      >
+                        <i className="bi bi-building"></i>
+
+                        <strong>{theater.name}</strong>
+
+                        <span>{theater.location}</span>
+
+                        <small>{theater.address}</small>
+
+                        {!hasShows && (
+                          <small>No shows available</small>
+                        )}
+
+                        {hasShows && (
+                          <small>
+                            <i className="bi bi-check-circle"></i> Shows available
+                          </small>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {selectedTheater && (
+                  <div className="alert alert-info mt-3">
+                    <strong>Selected Theater:</strong>{' '}
+                    {selectedTheater.name} — {selectedTheater.location}
+                  </div>
+                )}
+
+                <div className="divider"></div>
+
                 <h3>
                   <i className="bi bi-calendar-event"></i> Select Date
                 </h3>
@@ -739,7 +872,10 @@ function App() {
                       className={`date-option ${
                         selectedDate === date ? 'active' : ''
                       }`}
-                      onClick={() => setSelectedDate(date)}
+                      onClick={() => {
+                        setSelectedDate(date)
+                        setSelectedShowtime(null)
+                      }}
                     >
                       <i className="bi bi-calendar3"></i>
                       <span>
@@ -755,7 +891,11 @@ function App() {
                   <i className="bi bi-clock"></i> Select Showtime
                 </h3>
 
-                <p>Choose the timing that you want to watch.</p>
+                <p>
+                  {selectedTheater
+                    ? `Available timings at ${selectedTheater.name}.`
+                    : 'Choose a theater first.'}
+                </p>
 
                 <div className="showtime-options">
                   {dateShowtimes.map(showtime => (
@@ -775,9 +915,10 @@ function App() {
                   ))}
                 </div>
 
-                {dateShowtimes.length === 0 && (
+                {selectedTheaterId && dateShowtimes.length === 0 && (
                   <p className="empty-state">
-                    No showtimes available for this date.
+                    No showtimes available at this theater for the selected date.
+                    Please select another date or theater.
                   </p>
                 )}
               </section>
@@ -806,6 +947,16 @@ function App() {
 
                   <p>
                     {selectedMovie.genre} · {selectedMovie.language}
+                  </p>
+
+                  <p>
+                    <i className="bi bi-building"></i>{' '}
+                    {selectedShowtime.theaterName || 'Theater not available'}
+                  </p>
+
+                  <p>
+                    <i className="bi bi-geo-alt"></i>{' '}
+                    {selectedShowtime.theaterLocation || ''}
                   </p>
 
                   <p>
@@ -929,6 +1080,14 @@ function App() {
                   <p>Movie: {selectedMovie.title}</p>
 
                   <p>
+                    Theater: {selectedShowtime.theaterName}
+                  </p>
+
+                  <p>
+                    Location: {selectedShowtime.theaterLocation}
+                  </p>
+
+                  <p>
                     Date: {formatDate(selectedShowtime.startTime)}
                   </p>
 
@@ -982,6 +1141,14 @@ function App() {
 
                 <p>Customer: {name}</p>
                 <p>Movie: {selectedMovie?.title}</p>
+
+                <p>
+                  Theater: {selectedShowtime?.theaterName}
+                </p>
+
+                <p>
+                  Location: {selectedShowtime?.theaterLocation}
+                </p>
 
                 <p>
                   Show: {formatDate(selectedShowtime?.startTime)} ·{' '}
@@ -1050,7 +1217,6 @@ function App() {
             </section>
           )}
 
-          {/* Confirmation after a new booking or when opening a past booking. */}
           {(page === 'confirmation' || page === 'booking-details') &&
             booking && (
               <TicketDetails

@@ -8,5 +8,9 @@ public record ShowtimeResponse(
     Long movieId,
     String movieTitle,
     LocalDateTime startTime,
-    Double price
+    Double price,
+    Long theaterId,
+    String theaterName,
+    String theaterLocation,
+    String theaterAddress
 ) {}
