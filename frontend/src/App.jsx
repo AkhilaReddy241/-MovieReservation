@@ -3,7 +3,10 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import QRCode from 'qrcode'
 
-const API = 'http://localhost:8080/api'
+// Deployed backend URL only
+const BACKEND_URL = 'https://movie-reservation-backend-np5u.onrender.com'
+
+const API = `${BACKEND_URL}/api`
 
 const posterImages = [
   'https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=700',
@@ -14,7 +17,9 @@ const posterImages = [
 
 function formatDate(value) {
   if (!value) return 'Date not available'
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) return value
 
   return date.toLocaleDateString('en-IN', {
@@ -27,7 +32,9 @@ function formatDate(value) {
 
 function formatTime(value) {
   if (!value) return 'Time not available'
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) return value
 
   return date.toLocaleTimeString('en-IN', {
@@ -78,7 +85,7 @@ function App() {
     loadMovies()
   }, [])
 
-  // Generate a real QR code for the selected booking.
+  // Generate QR code for the selected booking.
   useEffect(() => {
     if (!booking?.id) {
       setQrCode('')
@@ -108,19 +115,27 @@ function App() {
       .catch(() => setQrCode(''))
   }, [booking])
 
+  // Load all movies.
   async function loadMovies() {
     try {
       setLoading(true)
+
       const response = await axios.get(`${API}/movies`)
+
       setMovies(response.data)
       setError('')
-    } catch {
-      setError('Unable to load movies. Please check whether the backend is running.')
+    } catch (err) {
+      console.error('Movie loading error:', err)
+
+      setError(
+        'Unable to load movies. Please check whether the backend is running.'
+      )
     } finally {
       setLoading(false)
     }
   }
 
+  // Open a movie and load its available showtimes.
   async function openMovie(movie) {
     try {
       setLoading(true)
@@ -136,7 +151,9 @@ function App() {
       setPendingBooking(null)
       setBooking(null)
 
-      const response = await axios.get(`${API}/showtimes/movie/${movie.id}`)
+      const response = await axios.get(
+        `${API}/showtimes/movie/${movie.id}`
+      )
 
       if (!response.data.length) {
         setError('No showtimes are currently available for this movie.')
@@ -146,18 +163,22 @@ function App() {
       setShowtimes(response.data)
 
       const dates = [
-        ...new Set(response.data.map(show => getDateKey(show.startTime)))
+        ...new Set(
+          response.data.map(show => getDateKey(show.startTime))
+        )
       ]
 
       setSelectedDate(dates[0])
       setPage('schedule')
-    } catch {
+    } catch (err) {
+      console.error('Showtime loading error:', err)
       setError('Unable to load showtimes. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
+  // Select a showtime and load available seats.
   async function selectShowtime(showtime) {
     try {
       setLoading(true)
@@ -174,13 +195,15 @@ function App() {
       setPendingBooking(null)
       setBooking(null)
       setPage('seats')
-    } catch {
+    } catch (err) {
+      console.error('Seat loading error:', err)
       setError('Unable to load seats for this showtime.')
     } finally {
       setLoading(false)
     }
   }
 
+  // Select or deselect seats.
   function toggleSeat(seat) {
     if (seat.status !== 'AVAILABLE') return
 
@@ -195,10 +218,12 @@ function App() {
       }
 
       setError('')
+
       return [...current, seat.seatNumber]
     })
   }
 
+  // Validate customer information before payment.
   function proceedToPayment() {
     if (!name.trim() || !email.trim() || !phoneNumber.trim()) {
       setError('Please enter your name, email and phone number.')
@@ -230,6 +255,7 @@ function App() {
     setPage('payment')
   }
 
+  // Create booking and process demo payment.
   async function completeDemoPayment() {
     if (loading) return
 
@@ -253,6 +279,7 @@ function App() {
         })
 
         pending = response.data
+
         setPendingBooking(pending)
       }
 
@@ -267,7 +294,9 @@ function App() {
         confirmedBooking.status !== 'CONFIRMED' ||
         confirmedBooking.paymentStatus !== 'SUCCESS'
       ) {
-        throw new Error('Payment was not confirmed. Please try again.')
+        throw new Error(
+          'Payment was not confirmed. Please try again.'
+        )
       }
 
       setBooking(confirmedBooking)
@@ -280,9 +309,14 @@ function App() {
 
       setSeats(seatResponse.data)
 
-      setMessage(`Booking confirmed! Booking ID: ${confirmedBooking.id}`)
+      setMessage(
+        `Booking confirmed! Booking ID: ${confirmedBooking.id}`
+      )
+
       setPage('confirmation')
     } catch (err) {
+      console.error('Booking/payment error:', err)
+
       setError(
         err.response?.data?.message ||
         err.message ||
@@ -293,6 +327,7 @@ function App() {
     }
   }
 
+  // Load booking history using customer email.
   async function loadHistory() {
     if (!email.trim()) {
       setError('Enter your email address to view bookings.')
@@ -309,14 +344,15 @@ function App() {
 
       setHistory(response.data)
       setHistoryLoaded(true)
-    } catch {
+    } catch (err) {
+      console.error('Booking history error:', err)
       setError('Unable to load booking history.')
     } finally {
       setLoading(false)
     }
   }
 
-  // NEW: Open a booking and fetch its complete details.
+  // Open a booking and fetch complete details.
   async function loadBookingDetails(id) {
     try {
       setLoading(true)
@@ -328,6 +364,8 @@ function App() {
       setBooking(response.data)
       setPage('booking-details')
     } catch (err) {
+      console.error('Booking details error:', err)
+
       setError(
         err.response?.data?.message ||
         'Unable to load this booking. Please try again.'
@@ -337,6 +375,7 @@ function App() {
     }
   }
 
+  // Cancel an existing booking.
   async function cancelBooking(id) {
     try {
       setLoading(true)
@@ -353,6 +392,8 @@ function App() {
       setHistory(response.data)
       setHistoryLoaded(true)
     } catch (err) {
+      console.error('Booking cancellation error:', err)
+
       setError(
         err.response?.data?.message ||
         'Unable to cancel this booking.'
@@ -379,15 +420,19 @@ function App() {
     setMessage('')
   }
 
+  // Handle both absolute and relative movie image URLs.
   function poster(movie) {
     if (movie.imageUrl) {
       return movie.imageUrl.startsWith('http')
         ? movie.imageUrl
-        : `http://localhost:8080${movie.imageUrl}`
+        : `${BACKEND_URL}${movie.imageUrl.startsWith('/') ? '' : '/'}${movie.imageUrl}`
     }
 
     const index = movies.findIndex(item => item.id === movie.id)
-    return posterImages[Math.max(index, 0) % posterImages.length]
+
+    return posterImages[
+      Math.max(index, 0) % posterImages.length
+    ]
   }
 
   const availableSeats = seats.filter(
@@ -395,7 +440,9 @@ function App() {
   ).length
 
   const availableDates = [
-    ...new Set(showtimes.map(show => getDateKey(show.startTime)))
+    ...new Set(
+      showtimes.map(show => getDateKey(show.startTime))
+    )
   ]
 
   const dateShowtimes = showtimes.filter(
@@ -449,8 +496,11 @@ function App() {
             <i className="bi bi-stars"></i>
             <h6>Enjoy the show!</h6>
             <p>Book your favourite movie seats today.</p>
-            <button onClick={() => navigate('movies')}>Explore Movies</button>
+            <button onClick={() => navigate('movies')}>
+              Explore Movies
+            </button>
           </div>
+
           <p className="sidebar-footer">Movie Seat Reservation</p>
         </div>
       </aside>
@@ -466,6 +516,7 @@ function App() {
             <button onClick={loadMovies} title="Refresh movies">
               <i className="bi bi-arrow-clockwise"></i>
             </button>
+
             <button onClick={() => navigate('bookings')}>
               <i className="bi bi-ticket-perforated"></i> My Bookings
             </button>
@@ -476,6 +527,7 @@ function App() {
           {error && (
             <div className="alert alert-danger">
               {error}
+
               <button
                 className="btn-close float-end"
                 onClick={() => setError('')}
@@ -484,7 +536,9 @@ function App() {
           )}
 
           {message && page !== 'confirmation' && (
-            <div className="alert alert-success">{message}</div>
+            <div className="alert alert-success">
+              {message}
+            </div>
           )}
 
           {loading && (
@@ -498,13 +552,24 @@ function App() {
             <>
               <section className="welcome-banner">
                 <div>
-                  <span className="eyebrow">WELCOME TO CINERESERVE</span>
-                  <h1>Your next movie<br />experience starts here.</h1>
-                  <p>Discover amazing movies and reserve your favourite seats.</p>
+                  <span className="eyebrow">
+                    WELCOME TO CINERESERVE
+                  </span>
+
+                  <h1>
+                    Your next movie<br />
+                    experience starts here.
+                  </h1>
+
+                  <p>
+                    Discover amazing movies and reserve your favourite seats.
+                  </p>
+
                   <button onClick={() => navigate('movies')}>
                     Explore Movies <i className="bi bi-arrow-right"></i>
                   </button>
                 </div>
+
                 <div className="banner-decoration">
                   <i className="bi bi-camera-reels-fill"></i>
                 </div>
@@ -512,16 +577,36 @@ function App() {
 
               <section className="stats-grid">
                 <div className="stat-card">
-                  <div className="stat-icon purple"><i className="bi bi-film"></i></div>
-                  <div><small>Total Movies</small><h3>{movies.length}</h3></div>
+                  <div className="stat-icon purple">
+                    <i className="bi bi-film"></i>
+                  </div>
+
+                  <div>
+                    <small>Total Movies</small>
+                    <h3>{movies.length}</h3>
+                  </div>
                 </div>
+
                 <div className="stat-card">
-                  <div className="stat-icon orange"><i className="bi bi-ticket-perforated"></i></div>
-                  <div><small>My Bookings</small><h3>{history.length}</h3></div>
+                  <div className="stat-icon orange">
+                    <i className="bi bi-ticket-perforated"></i>
+                  </div>
+
+                  <div>
+                    <small>My Bookings</small>
+                    <h3>{history.length}</h3>
+                  </div>
                 </div>
+
                 <div className="stat-card">
-                  <div className="stat-icon green"><i className="bi bi-calendar-event"></i></div>
-                  <div><small>Available Shows</small><h3>{showtimes.length}</h3></div>
+                  <div className="stat-icon green">
+                    <i className="bi bi-calendar-event"></i>
+                  </div>
+
+                  <div>
+                    <small>Available Shows</small>
+                    <h3>{showtimes.length}</h3>
+                  </div>
                 </div>
               </section>
 
@@ -530,6 +615,7 @@ function App() {
                   <span className="eyebrow">EXPLORE CINEMA</span>
                   <h2>Now Showing</h2>
                 </div>
+
                 <button onClick={() => navigate('movies')}>
                   View All <i className="bi bi-arrow-right"></i>
                 </button>
@@ -547,7 +633,9 @@ function App() {
               </div>
 
               {movies.length === 0 && !loading && (
-                <p className="empty-state">No movies available currently.</p>
+                <p className="empty-state">
+                  No movies available currently.
+                </p>
               )}
             </>
           )}
@@ -555,9 +643,15 @@ function App() {
           {page === 'movies' && (
             <>
               <section className="page-heading">
-                <span className="eyebrow">FIND YOUR NEXT FAVOURITE</span>
+                <span className="eyebrow">
+                  FIND YOUR NEXT FAVOURITE
+                </span>
+
                 <h1>All Movies</h1>
-                <p>Choose a movie and select your preferred showtime.</p>
+
+                <p>
+                  Choose a movie and select your preferred showtime.
+                </p>
               </section>
 
               <div className="movie-grid">
@@ -578,24 +672,39 @@ function App() {
               <section className="page-heading">
                 <span className="eyebrow">PLAN YOUR MOVIE</span>
                 <h1>Movie Showtimes</h1>
-                <p>Select a movie to see available dates and timings.</p>
+
+                <p>
+                  Select a movie to see available dates and timings.
+                </p>
               </section>
 
               <div className="showtime-list">
                 {movies.map(movie => (
                   <div className="showtime-card" key={movie.id}>
                     <img src={poster(movie)} alt={movie.title} />
+
                     <div className="showtime-info">
                       <h4>{movie.title}</h4>
-                      <p>{movie.genre || 'Movie'} · {movie.language || 'Language not specified'}</p>
+
+                      <p>
+                        {movie.genre || 'Movie'} · {movie.language || 'Language not specified'}
+                      </p>
+
                       <div className="showtime-meta">
-                        <span><i className="bi bi-hourglass"></i> {movie.durationMinutes || '-'} min</span>
+                        <span>
+                          <i className="bi bi-hourglass"></i>{' '}
+                          {movie.durationMinutes || '-'} min
+                        </span>
                       </div>
                     </div>
+
                     <div className="showtime-book">
                       <strong>₹{movie.price || 150}</strong>
                       <small>Per ticket</small>
-                      <button onClick={() => openMovie(movie)}>Select Show</button>
+
+                      <button onClick={() => openMovie(movie)}>
+                        Select Show
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -605,7 +714,10 @@ function App() {
 
           {page === 'schedule' && selectedMovie && (
             <>
-              <button className="back-button" onClick={() => navigate('movies')}>
+              <button
+                className="back-button"
+                onClick={() => navigate('movies')}
+              >
                 <i className="bi bi-arrow-left"></i> Back to Movies
               </button>
 
@@ -616,24 +728,33 @@ function App() {
               </section>
 
               <section className="booking-form-panel">
-                <h3><i className="bi bi-calendar-event"></i> Select Date</h3>
+                <h3>
+                  <i className="bi bi-calendar-event"></i> Select Date
+                </h3>
 
                 <div className="date-selection-grid">
                   {availableDates.map(date => (
                     <button
                       key={date}
-                      className={`date-option ${selectedDate === date ? 'active' : ''}`}
+                      className={`date-option ${
+                        selectedDate === date ? 'active' : ''
+                      }`}
                       onClick={() => setSelectedDate(date)}
                     >
                       <i className="bi bi-calendar3"></i>
-                      <span>{formatDate(date + 'T12:00:00')}</span>
+                      <span>
+                        {formatDate(date + 'T12:00:00')}
+                      </span>
                     </button>
                   ))}
                 </div>
 
                 <div className="divider"></div>
 
-                <h3><i className="bi bi-clock"></i> Select Showtime</h3>
+                <h3>
+                  <i className="bi bi-clock"></i> Select Showtime
+                </h3>
+
                 <p>Choose the timing that you want to watch.</p>
 
                 <div className="showtime-options">
@@ -644,14 +765,20 @@ function App() {
                       onClick={() => selectShowtime(showtime)}
                     >
                       <i className="bi bi-play-circle"></i>
-                      <strong>{formatTime(showtime.startTime)}</strong>
+
+                      <strong>
+                        {formatTime(showtime.startTime)}
+                      </strong>
+
                       <small>₹{showtime.price} per ticket</small>
                     </button>
                   ))}
                 </div>
 
                 {dateShowtimes.length === 0 && (
-                  <p className="empty-state">No showtimes available for this date.</p>
+                  <p className="empty-state">
+                    No showtimes available for this date.
+                  </p>
                 )}
               </section>
             </>
@@ -659,36 +786,80 @@ function App() {
 
           {page === 'seats' && selectedMovie && selectedShowtime && (
             <>
-              <button className="back-button" onClick={() => navigate('schedule')}>
+              <button
+                className="back-button"
+                onClick={() => navigate('schedule')}
+              >
                 <i className="bi bi-arrow-left"></i> Back to Showtimes
               </button>
 
               <section className="selected-movie-banner">
-                <img src={poster(selectedMovie)} alt={selectedMovie.title} />
+                <img
+                  src={poster(selectedMovie)}
+                  alt={selectedMovie.title}
+                />
+
                 <div>
                   <span className="eyebrow">YOUR SELECTED SHOW</span>
+
                   <h2>{selectedMovie.title}</h2>
-                  <p>{selectedMovie.genre} · {selectedMovie.language}</p>
-                  <p><i className="bi bi-hourglass"></i> {selectedMovie.durationMinutes} minutes</p>
-                  <p><i className="bi bi-calendar"></i> {formatDate(selectedShowtime.startTime)}</p>
-                  <p><i className="bi bi-stopwatch"></i> {formatTime(selectedShowtime.startTime)}</p>
-                  <p><i className="bi bi-currency-rupee"></i> {selectedShowtime.price} per ticket</p>
+
+                  <p>
+                    {selectedMovie.genre} · {selectedMovie.language}
+                  </p>
+
+                  <p>
+                    <i className="bi bi-hourglass"></i>{' '}
+                    {selectedMovie.durationMinutes} minutes
+                  </p>
+
+                  <p>
+                    <i className="bi bi-calendar"></i>{' '}
+                    {formatDate(selectedShowtime.startTime)}
+                  </p>
+
+                  <p>
+                    <i className="bi bi-stopwatch"></i>{' '}
+                    {formatTime(selectedShowtime.startTime)}
+                  </p>
+
+                  <p>
+                    <i className="bi bi-currency-rupee"></i>{' '}
+                    {selectedShowtime.price} per ticket
+                  </p>
                 </div>
               </section>
 
               <section className="seat-panel">
                 <h3>Select Your Seats</h3>
-                <div className="screen-shape">SCREEN THIS WAY</div>
+
+                <div className="screen-shape">
+                  SCREEN THIS WAY
+                </div>
 
                 <div className="seat-legend">
-                  <span><i className="bi bi-square-fill text-success"></i> Available ({availableSeats})</span>
-                  <span><i className="bi bi-square-fill text-primary"></i> Selected</span>
-                  <span><i className="bi bi-square-fill text-danger"></i> Booked</span>
+                  <span>
+                    <i className="bi bi-square-fill text-success"></i>{' '}
+                    Available ({availableSeats})
+                  </span>
+
+                  <span>
+                    <i className="bi bi-square-fill text-primary"></i>{' '}
+                    Selected
+                  </span>
+
+                  <span>
+                    <i className="bi bi-square-fill text-danger"></i>{' '}
+                    Booked
+                  </span>
                 </div>
 
                 <div className="seat-grid">
                   {seats.map(seat => {
-                    const selected = selectedSeats.includes(seat.seatNumber)
+                    const selected = selectedSeats.includes(
+                      seat.seatNumber
+                    )
+
                     const booked = seat.status !== 'AVAILABLE'
 
                     return (
@@ -696,7 +867,13 @@ function App() {
                         key={seat.id}
                         disabled={booked}
                         onClick={() => toggleSeat(seat)}
-                        className={`seat-button ${booked ? 'booked' : selected ? 'selected' : 'available'}`}
+                        className={`seat-button ${
+                          booked
+                            ? 'booked'
+                            : selected
+                              ? 'selected'
+                              : 'available'
+                        }`}
                       >
                         {seat.seatNumber}
                       </button>
@@ -711,6 +888,7 @@ function App() {
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label">Full Name</label>
+
                     <input
                       className="form-control"
                       value={name}
@@ -721,6 +899,7 @@ function App() {
 
                   <div className="col-md-6">
                     <label className="form-label">Email Address</label>
+
                     <input
                       type="email"
                       className="form-control"
@@ -732,6 +911,7 @@ function App() {
 
                   <div className="col-md-6">
                     <label className="form-label">Phone Number</label>
+
                     <input
                       type="tel"
                       className="form-control"
@@ -745,14 +925,26 @@ function App() {
 
                 <div className="price-summary">
                   <h4>Booking Summary</h4>
+
                   <p>Movie: {selectedMovie.title}</p>
-                  <p>Date: {formatDate(selectedShowtime.startTime)}</p>
-                  <p>Time: {formatTime(selectedShowtime.startTime)}</p>
-                  <p>Selected seats: {selectedSeats.join(', ') || 'None'}</p>
+
+                  <p>
+                    Date: {formatDate(selectedShowtime.startTime)}
+                  </p>
+
+                  <p>
+                    Time: {formatTime(selectedShowtime.startTime)}
+                  </p>
+
+                  <p>
+                    Selected seats: {selectedSeats.join(', ') || 'None'}
+                  </p>
+
                   <p>Number of seats: {selectedSeats.length}</p>
                   <p>Ticket price: ₹{price.toFixed(2)}</p>
                   <p>Subtotal: ₹{subtotal.toFixed(2)}</p>
                   <p>Discount: ₹{discount.toFixed(2)}</p>
+
                   <h3>Total Amount: ₹{total.toFixed(2)}</h3>
 
                   <button
@@ -760,7 +952,8 @@ function App() {
                     onClick={proceedToPayment}
                     disabled={loading || selectedSeats.length === 0}
                   >
-                    Continue to Payment <i className="bi bi-arrow-right"></i>
+                    Continue to Payment{' '}
+                    <i className="bi bi-arrow-right"></i>
                   </button>
                 </div>
               </section>
@@ -769,37 +962,67 @@ function App() {
 
           {page === 'payment' && (
             <section className="booking-form-panel payment-panel">
-              <button className="back-button" onClick={() => setPage('seats')}>
+              <button
+                className="back-button"
+                onClick={() => setPage('seats')}
+              >
                 <i className="bi bi-arrow-left"></i> Back to Booking
               </button>
 
               <span className="eyebrow">SECURE DEMO CHECKOUT</span>
+
               <h1>Payment</h1>
-              <p>This is a demonstration only. No real money will be charged.</p>
+
+              <p>
+                This is a demonstration only. No real money will be charged.
+              </p>
 
               <div className="price-summary">
                 <h4>Order Summary</h4>
+
                 <p>Customer: {name}</p>
                 <p>Movie: {selectedMovie?.title}</p>
-                <p>Show: {formatDate(selectedShowtime?.startTime)} · {formatTime(selectedShowtime?.startTime)}</p>
+
+                <p>
+                  Show: {formatDate(selectedShowtime?.startTime)} ·{' '}
+                  {formatTime(selectedShowtime?.startTime)}
+                </p>
+
                 <p>Seats: {selectedSeats.join(', ')}</p>
                 <p>Subtotal: ₹{subtotal.toFixed(2)}</p>
                 <p>Offer discount: ₹{discount.toFixed(2)}</p>
+
                 <h2>Amount to Pay: ₹{total.toFixed(2)}</h2>
               </div>
 
-              <h4 className="mt-4">Choose Demo Payment Method</h4>
+              <h4 className="mt-4">
+                Choose Demo Payment Method
+              </h4>
 
               <div className="row g-3">
                 {[
-                  { value: 'UPI Demo', icon: 'bi-phone', label: 'UPI Demo' },
-                  { value: 'Card Demo', icon: 'bi-credit-card', label: 'Card Demo' },
-                  { value: 'Net Banking Demo', icon: 'bi-bank', label: 'Net Banking Demo' }
+                  {
+                    value: 'UPI Demo',
+                    icon: 'bi-phone',
+                    label: 'UPI Demo'
+                  },
+                  {
+                    value: 'Card Demo',
+                    icon: 'bi-credit-card',
+                    label: 'Card Demo'
+                  },
+                  {
+                    value: 'Net Banking Demo',
+                    icon: 'bi-bank',
+                    label: 'Net Banking Demo'
+                  }
                 ].map(method => (
                   <div className="col-md-4" key={method.value}>
                     <button
                       type="button"
-                      className={`payment-method-option ${paymentMethod === method.value ? 'active' : ''}`}
+                      className={`payment-method-option ${
+                        paymentMethod === method.value ? 'active' : ''
+                      }`}
                       onClick={() => setPaymentMethod(method.value)}
                     >
                       <i className={`bi ${method.icon}`}></i>
@@ -810,7 +1033,9 @@ function App() {
               </div>
 
               <div className="alert alert-info mt-4">
-                <i className="bi bi-info-circle"></i> Demo mode: no card number, bank password, UPI PIN or real payment details are required.
+                <i className="bi bi-info-circle"></i>{' '}
+                Demo mode: no card number, bank password, UPI PIN or real
+                payment details are required.
               </div>
 
               <button
@@ -818,38 +1043,45 @@ function App() {
                 disabled={loading}
                 onClick={completeDemoPayment}
               >
-                {loading ? 'Processing Demo Payment...' : `Simulate Successful Payment · ₹${total.toFixed(2)}`}
+                {loading
+                  ? 'Processing Demo Payment...'
+                  : `Simulate Successful Payment · ₹${total.toFixed(2)}`}
               </button>
             </section>
           )}
 
-          {/* Confirmation after a new booking OR when opening a past booking */}
-          {(page === 'confirmation' || page === 'booking-details') && booking && (
-            <TicketDetails
-              booking={booking}
-              qrCode={qrCode}
-              onBack={() => {
-                if (page === 'booking-details') {
-                  setPage('bookings')
-                } else {
-                  goHome()
-                }
-              }}
-              onHistory={() => navigate('bookings')}
-              isHistory={page === 'booking-details'}
-            />
-          )}
+          {/* Confirmation after a new booking or when opening a past booking. */}
+          {(page === 'confirmation' || page === 'booking-details') &&
+            booking && (
+              <TicketDetails
+                booking={booking}
+                qrCode={qrCode}
+                onBack={() => {
+                  if (page === 'booking-details') {
+                    setPage('bookings')
+                  } else {
+                    goHome()
+                  }
+                }}
+                onHistory={() => navigate('bookings')}
+                isHistory={page === 'booking-details'}
+              />
+            )}
 
           {page === 'bookings' && (
             <>
               <section className="page-heading">
                 <span className="eyebrow">YOUR TICKETS</span>
                 <h1>My Bookings</h1>
-                <p>Click any booking to view its complete ticket and QR code.</p>
+
+                <p>
+                  Click any booking to view its complete ticket and QR code.
+                </p>
               </section>
 
               <div className="search-bookings">
                 <label className="form-label">Email Address</label>
+
                 <div className="input-group">
                   <input
                     type="email"
@@ -861,14 +1093,20 @@ function App() {
                     }}
                     placeholder="Enter your booking email"
                   />
-                  <button className="btn btn-warning" onClick={loadHistory}>
+
+                  <button
+                    className="btn btn-warning"
+                    onClick={loadHistory}
+                  >
                     Search Bookings
                   </button>
                 </div>
               </div>
 
               {historyLoaded && history.length === 0 && (
-                <p className="empty-state">No bookings found for this email.</p>
+                <p className="empty-state">
+                  No bookings found for this email.
+                </p>
               )}
 
               {history.map(item => (
@@ -890,21 +1128,57 @@ function App() {
                   </div>
 
                   <div className="booking-info">
-                    <span className="eyebrow">BOOKING #{item.id}</span>
-                    <h4>{item.movieTitle || 'Movie Reservation'}</h4>
+                    <span className="eyebrow">
+                      BOOKING #{item.id}
+                    </span>
+
+                    <h4>
+                      {item.movieTitle || 'Movie Reservation'}
+                    </h4>
+
                     <p>Customer: {item.customerName || '-'}</p>
-                    <p>Show Date: {item.showtimeStartTime ? formatDate(item.showtimeStartTime) : 'Not available'}</p>
-                    <p>Show Time: {item.showtimeStartTime ? formatTime(item.showtimeStartTime) : 'Not available'}</p>
-                    <p>Seats: {item.seatNumbers?.join(', ') || '-'}</p>
-                    <p>Payment: {item.paymentMethod || '-'} · {item.paymentStatus || '-'}</p>
-                    <strong>₹{Number(item.totalAmount || 0).toFixed(2)}</strong>
+
+                    <p>
+                      Show Date:{' '}
+                      {item.showtimeStartTime
+                        ? formatDate(item.showtimeStartTime)
+                        : 'Not available'}
+                    </p>
+
+                    <p>
+                      Show Time:{' '}
+                      {item.showtimeStartTime
+                        ? formatTime(item.showtimeStartTime)
+                        : 'Not available'}
+                    </p>
+
+                    <p>
+                      Seats: {item.seatNumbers?.join(', ') || '-'}
+                    </p>
+
+                    <p>
+                      Payment: {item.paymentMethod || '-'} ·{' '}
+                      {item.paymentStatus || '-'}
+                    </p>
+
+                    <strong>
+                      ₹{Number(item.totalAmount || 0).toFixed(2)}
+                    </strong>
+
                     <p className="click-booking-hint">
-                      <i className="bi bi-eye"></i> Click to view full ticket and QR code
+                      <i className="bi bi-eye"></i>{' '}
+                      Click to view full ticket and QR code
                     </p>
                   </div>
 
                   <div className="booking-actions">
-                    <span className={`status-pill ${item.status === 'CONFIRMED' ? 'confirmed' : 'cancelled'}`}>
+                    <span
+                      className={`status-pill ${
+                        item.status === 'CONFIRMED'
+                          ? 'confirmed'
+                          : 'cancelled'
+                      }`}
+                    >
                       {item.status}
                     </span>
 
@@ -947,15 +1221,31 @@ function App() {
   )
 }
 
-function TicketDetails({ booking, qrCode, onBack, onHistory, isHistory }) {
+function TicketDetails({
+  booking,
+  qrCode,
+  onBack,
+  onHistory,
+  isHistory
+}) {
   return (
     <section className="confirmation-panel ticket-confirmation">
       <div className="success-icon">
-        <i className={`bi ${booking.status === 'CONFIRMED' ? 'bi-check-lg' : 'bi-ticket-perforated'}`}></i>
+        <i
+          className={`bi ${
+            booking.status === 'CONFIRMED'
+              ? 'bi-check-lg'
+              : 'bi-ticket-perforated'
+          }`}
+        ></i>
       </div>
 
       <span className="eyebrow">CINERESERVE E-TICKET</span>
-      <h1>{isHistory ? 'Booking Details' : 'Booking Successful!'}</h1>
+
+      <h1>
+        {isHistory ? 'Booking Details' : 'Booking Successful!'}
+      </h1>
+
       <p>
         {booking.status === 'CONFIRMED'
           ? 'Your booking details and payment information are shown below.'
@@ -965,10 +1255,20 @@ function TicketDetails({ booking, qrCode, onBack, onHistory, isHistory }) {
       <div className="ticket-card">
         <div className="ticket-header">
           <div>
-            <h2><i className="bi bi-film"></i> CineReserve</h2>
+            <h2>
+              <i className="bi bi-film"></i> CineReserve
+            </h2>
+
             <small>Movie Admission Ticket</small>
           </div>
-          <span className={`status-pill ${booking.status === 'CONFIRMED' ? 'confirmed' : 'cancelled'}`}>
+
+          <span
+            className={`status-pill ${
+              booking.status === 'CONFIRMED'
+                ? 'confirmed'
+                : 'cancelled'
+            }`}
+          >
             {booking.status}
           </span>
         </div>
@@ -979,53 +1279,117 @@ function TicketDetails({ booking, qrCode, onBack, onHistory, isHistory }) {
         </div>
 
         <div className="ticket-details-grid">
-          <div><small>CUSTOMER NAME : </small><strong>{booking.customerName || '-'}</strong></div>
-          <div><small>EMAIL : </small><strong>{booking.email || '-'}</strong></div>
-          <div><small>PHONE NUMBER : </small><strong>{booking.phoneNumber || '-'}</strong></div>
-          <div><small>MOVIE : </small><strong>{booking.movieTitle || '-'}</strong></div>
-          <div><small>SHOW DATE : </small><strong>{formatDate(booking.showtimeStartTime)}</strong></div>
-          <div><small>SHOW TIME : </small><strong>{formatTime(booking.showtimeStartTime)}</strong></div>
-          <div><small>SEATS : </small><strong>{booking.seatNumbers?.join(', ') || '-'}</strong></div>
-          <div><small>NUMBER OF TICKETS : </small><strong>{booking.totalSeats ?? '-'}</strong></div>
+          <div>
+            <small>CUSTOMER NAME : </small>
+            <strong>{booking.customerName || '-'}</strong>
+          </div>
+
+          <div>
+            <small>EMAIL : </small>
+            <strong>{booking.email || '-'}</strong>
+          </div>
+
+          <div>
+            <small>PHONE NUMBER : </small>
+            <strong>{booking.phoneNumber || '-'}</strong>
+          </div>
+
+          <div>
+            <small>MOVIE : </small>
+            <strong>{booking.movieTitle || '-'}</strong>
+          </div>
+
+          <div>
+            <small>SHOW DATE : </small>
+            <strong>{formatDate(booking.showtimeStartTime)}</strong>
+          </div>
+
+          <div>
+            <small>SHOW TIME : </small>
+            <strong>{formatTime(booking.showtimeStartTime)}</strong>
+          </div>
+
+          <div>
+            <small>SEATS : </small>
+            <strong>{booking.seatNumbers?.join(', ') || '-'}</strong>
+          </div>
+
+          <div>
+            <small>NUMBER OF TICKETS : </small>
+            <strong>{booking.totalSeats ?? '-'}</strong>
+          </div>
         </div>
 
         <div className="ticket-divider"></div>
 
         <div className="ticket-price-row">
           <span>Ticket price : </span>
-          <strong>₹{Number(booking.ticketPrice || 0).toFixed(2)} × {booking.totalSeats || 0}</strong>
+
+          <strong>
+            ₹{Number(booking.ticketPrice || 0).toFixed(2)} ×{' '}
+            {booking.totalSeats || 0}
+          </strong>
         </div>
 
         <div className="ticket-price-row">
           <span>Subtotal : </span>
-          <strong>₹{Number(booking.subtotal || 0).toFixed(2)}</strong>
+          <strong>
+            ₹{Number(booking.subtotal || 0).toFixed(2)}
+          </strong>
         </div>
 
         <div className="ticket-price-row discount-row">
           <span>Offer discount : </span>
-          <strong>- ₹{Number(booking.discountAmount || 0).toFixed(2)}</strong>
+
+          <strong>
+            - ₹{Number(booking.discountAmount || 0).toFixed(2)}
+          </strong>
         </div>
 
         <div className="ticket-total">
           <span>TOTAL AMOUNT : </span>
-          <strong>₹{Number(booking.totalAmount || 0).toFixed(2)}</strong>
+
+          <strong>
+            ₹{Number(booking.totalAmount || 0).toFixed(2)}
+          </strong>
         </div>
 
         <div className="ticket-payment">
-          <div><small>PAYMENT METHOD : </small><strong>{booking.paymentMethod || '-'}</strong></div>
-          <div><small>PAYMENT STATUS : </small><strong>{booking.paymentStatus || '-'}</strong></div>
-          <div><small>TRANSACTION ID : </small><strong>{booking.status || '-'}</strong></div>
+          <div>
+            <small>PAYMENT METHOD : </small>
+            <strong>{booking.paymentMethod || '-'}</strong>
+          </div>
+
+          <div>
+            <small>PAYMENT STATUS : </small>
+            <strong>{booking.paymentStatus || '-'}</strong>
+          </div>
+
+          <div>
+            <small>TRANSACTION ID : </small>
+            <strong>
+              {booking.paymentReference || '-'}
+            </strong>
+          </div>
         </div>
 
         <div className="ticket-qr">
           {qrCode ? (
-            <img src={qrCode} alt={`QR code for booking ${booking.id}`} />
+            <img
+              src={qrCode}
+              alt={`QR code for booking ${booking.id}`}
+            />
           ) : (
             <p>Generating QR code...</p>
           )}
+
           <strong>Scan to view booking information</strong>
-          <small>Booking ID :  #{booking.id}</small>
-          <small>Keep this ticket for your movie entry.</small>
+
+          <small>Booking ID : #{booking.id}</small>
+
+          <small>
+            Keep this ticket for your movie entry.
+          </small>
         </div>
 
         <div className="ticket-footer">
@@ -1035,9 +1399,16 @@ function TicketDetails({ booking, qrCode, onBack, onHistory, isHistory }) {
 
       <div className="ticket-action-buttons">
         <button onClick={onBack}>
-          <i className="bi bi-arrow-left"></i> {isHistory ? 'Back to Bookings' : 'Back to Dashboard'}
+          <i className="bi bi-arrow-left"></i>{' '}
+          {isHistory
+            ? 'Back to Bookings'
+            : 'Back to Dashboard'}
         </button>
-        <button className="secondary-confirm-button" onClick={onHistory}>
+
+        <button
+          className="secondary-confirm-button"
+          onClick={onHistory}
+        >
           View My Bookings
         </button>
       </div>
@@ -1050,18 +1421,30 @@ function MovieCard({ movie, image, onSelect }) {
     <article className="movie-card">
       <div className="movie-poster">
         <img src={image} alt={movie.title} />
-        <span className="poster-tag">{movie.genre || 'MOVIE'}</span>
+
+        <span className="poster-tag">
+          {movie.genre || 'MOVIE'}
+        </span>
       </div>
 
       <div className="movie-card-body">
         <h3>{movie.title}</h3>
+
         <p className="movie-description">
-          {movie.description || 'Discover this movie in our cinema.'}
+          {movie.description ||
+            'Discover this movie in our cinema.'}
         </p>
 
         <div className="movie-details">
-          <span><i className="bi bi-clock"></i> {movie.durationMinutes || '-'} min</span>
-          <span><i className="bi bi-translate"></i> {movie.language || 'English'}</span>
+          <span>
+            <i className="bi bi-clock"></i>{' '}
+            {movie.durationMinutes || '-'} min
+          </span>
+
+          <span>
+            <i className="bi bi-translate"></i>{' '}
+            {movie.language || 'English'}
+          </span>
         </div>
 
         <div className="movie-card-bottom">
@@ -1069,13 +1452,15 @@ function MovieCard({ movie, image, onSelect }) {
             <strong>₹{movie.price || 150}</strong>
             <small> / ticket</small>
           </div>
+
           <button onClick={onSelect}>
             Book Now <i className="bi bi-arrow-right"></i>
           </button>
         </div>
 
         <div className="movie-show-date">
-          <i className="bi bi-calendar-event"></i> Select your preferred date and time
+          <i className="bi bi-calendar-event"></i>{' '}
+          Select your preferred date and time
         </div>
       </div>
     </article>
